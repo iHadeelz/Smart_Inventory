@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>دخول النظام | Smart Inventory</title>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #4318ff;
+            --bg: #f4f7fe;
+            --card: #ffffff;
+            --error: #ee5d50;
+        }
+        body {
+            margin: 0; background: var(--bg); font-family: 'Tajawal', sans-serif;
+            display: flex; justify-content: center; align-items: center; height: 100vh;
+        }
+        .login-box {
+            background: var(--card); padding: 40px; border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.05); width: 100%; max-width: 380px; text-align: center;
+        }
+        h2 { color: #1b2559; margin-bottom: 30px; }
+        .input-group { text-align: right; margin-bottom: 20px; }
+        label { display: block; margin-bottom: 8px; font-weight: 700; color: #1b2559; }
+        input {
+            width: 100%; padding: 12px; border: 2px solid #e0e5f2; border-radius: 12px;
+            outline: none; transition: 0.3s; box-sizing: border-box;
+        }
+        input:focus { border-color: var(--primary); }
+        .btn {
+            width: 100%; padding: 14px; border: none; border-radius: 12px;
+            background: var(--primary); color: white; font-weight: 700; cursor: pointer;
+            box-shadow: 0 10px 20px rgba(67, 24, 255, 0.2);
+        }
+        .error-message {
+            color: var(--error); font-size: 0.85rem; margin-top: 15px; display: none;
+            background: rgba(238, 93, 80, 0.1); padding: 10px; border-radius: 8px;
+        }
+        .login-footer { margin-top: 20px; }
+        .login-footer a { color: var(--primary); text-decoration: none; font-size: 0.9rem; }
+    </style>
+</head>
+<body>
+
+<div class="login-box">
+    <h2>تسجيل الدخول</h2>
+    
+    <div class="input-group">
+        <label>البريد الإلكتروني (Email)</label>
+        <input type="email" id="userEmail" placeholder="user@gmail.com">
+    </div>
+
+    <div class="input-group">
+        <label>كلمة المرور (Password)</label>
+        <input type="password" id="userPass" placeholder="••••••">
+    </div>
+
+    <button class="btn" id="loginBtn">دخول للنظام</button>
+    <div class="login-footer">
+       <a href="sign_in.html">تسجيل جديد</a>
+    </div>
+    
+    <div id="errorMsg" class="error-message">عذراً، الإيميل أو كلمة المرور غير صحيحة!</div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.7.1/firebase-app.js";
+    import { getFirestore, collection, query, where, getDocs, updateDoc, doc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.7.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyDpcC19rBalRZthRuXnG1ZrqFp5ESusi0Q",
+        authDomain: "chocola-shop.firebaseapp.com",
+        projectId: "chocola-shop",
+        storageBucket: "chocola-shop.firebasestorage.app",
+        messagingSenderId: "646662470531",
+        appId: "1:646662470531:web:785c7a73df9f4c4ee214b6"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    document.getElementById('loginBtn').addEventListener('click', async () => {
+        const emailInput = document.getElementById('userEmail').value.trim();
+        const passInput = document.getElementById('userPass').value.trim();
+        const errorBox = document.getElementById('errorMsg');
+
+        errorBox.style.display = 'none';
+
+        if (!emailInput || !passInput) {
+            alert("الرجاء إدخال البريد الإلكتروني وكلمة المرور.");
+            return;
+        }
+
+        try {
+            // البحث عن المستخدم بالإيميل والباسورد
+            const q = query(collection(db, "sign_in"), 
+                        where("email", "==", emailInput),
+                        where("pass", "==", passInput));
+
+            const querySnapshot = await getDocs(q);
+
+            if (!querySnapshot.empty) {
+                const userDoc = querySnapshot.docs[0];
+                const userData = userDoc.data();
+                
+                // تحديد مرجع المستند (نستخدم id المستند لتحديثه)
+                const docRef = doc(db, "sign_in", userDoc.id);
+
+                // 1. تحديث وقت آخر دخول في Firebase (استخدمنا lastLogin ليتوافق مع اللوحة)
+                await updateDoc(docRef, {
+                    lastLogin: serverTimestamp()
+                });
+
+                // 2. تخزين البيانات محلياً (ضروري جداً لتتعرف اللوحة على المستخدم)
+                localStorage.setItem('userEmail', userData.email); 
+                localStorage.setItem('userName', userData.name); 
+                localStorage.setItem('userRole', userData.role); 
+// 3. التوجيه الذكي بناءً على الإيميل أو الدور
+const role = userData.role ? userData.role.toLowerCase() : "";
+
+if (emailInput === "warehouse@gmail.com" && passInput === "123456") {
+    // توجيه خاص لموظف المستودع بناءً على البيانات المطلوبة
+    alert(`أهلاً بك في واجهة تسجيل البيانات (المستودع)`);
+    window.location.href = "Data registration interface.html"; 
+} 
+else if (role === "admin") {
+    // توجيه المدير
+    alert(`أهلاً بك يا ${userData.name} (مدير النظام)`);
+    window.location.href = "Inventory improvment.html"; 
+} 
+else {
+    // توجيه الكاشير أو الموظف العادي
+    alert(`أهلاً بك يا ${userData.name}`);
+    window.location.href = "chocola shop.html"; 
+}
+            } else {
+                errorBox.style.display = 'block';
+            }
+        } catch (e) {
+            console.error("Login Error: ", e);
+            alert("حدث خطأ في الاتصال بالقاعدة!");
+        }
+    });
+</script>
+</body>
+</html>

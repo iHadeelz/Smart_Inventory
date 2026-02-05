@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>SmartFlow Pro — نظام الإدارة الذكي</title>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;700&display=swap" rel="stylesheet">
+   <style>
+        :root {
+            --bg: #f0f2f5; 
+            --card: #ffffff; 
+            --primary: #4318ff; 
+            --primary-light: #eef2ff;
+            --text: #1b2559;
+            --muted: #a3aed0; 
+            --success: #05cd99; 
+            --danger: #ee5d50;
+            --warning: #ff9800;
+            --radius: 24px; 
+            --shadow: 20px 20px 60px #d9d9d9, -20px -20px 60px #ffffff;
+        }
+
+        body { 
+            background: var(--bg); 
+            color: var(--text); 
+            font-family: 'Tajawal', sans-serif; 
+            margin: 0; 
+            padding: 20px; 
+            line-height: 1.6;
+        }
+
+        .wrap { max-width: 1200px; margin: 0 auto; }
+
+        /* الهيدر المحسن */
+        header { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            margin-bottom: 30px; 
+            background: var(--card); 
+            padding: 25px; 
+            border-radius: var(--radius); 
+            box-shadow: var(--shadow);
+            border: 1px solid rgba(255,255,255,0.3);
+        }
+
+        .user-tag { 
+            background: var(--primary-light); 
+            padding: 6px 18px; 
+            border-radius: 50px; 
+            color: var(--primary); 
+            font-weight: 700; 
+            font-size: 0.85rem;
+            border: 1px solid rgba(67, 24, 255, 0.1);
+        }
+
+        /* الأقسام (المربعات) */
+        .msg-section, .main-card, .card {
+            background: var(--card); 
+            padding: 25px; 
+            border-radius: var(--radius); 
+            box-shadow: var(--shadow); 
+            margin-bottom: 25px;
+            transition: transform 0.3s ease;
+        }
+
+        .card:hover { transform: translateY(-5px); }
+
+        /* المدخلات */
+        textarea, input[type="text"] { 
+            width: 100%; 
+            border: 2px solid #e0e5f2; 
+            border-radius: 15px; 
+            padding: 15px; 
+            font-family: inherit; 
+            font-size: 0.95rem;
+            transition: 0.3s;
+            box-sizing: border-box;
+            background: #fdfdfd;
+        }
+
+        textarea:focus, input[type="text"]:focus {
+            border-color: var(--primary);
+            outline: none;
+            background: #fff;
+            box-shadow: 0 0 0 4px rgba(67, 24, 255, 0.05);
+        }
+
+        /* الكروت العلوية */
+        .top-cards { 
+            display: grid; 
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); 
+            gap: 25px; 
+            margin-bottom: 30px; 
+        }
+
+        /* الجداول */
+        table { width: 100%; border-collapse: collapse; text-align: right; }
+        th { 
+            padding: 18px; 
+            color: var(--muted); 
+            font-weight: 700; 
+            font-size: 0.85rem; 
+            text-transform: uppercase;
+            border-bottom: 2px solid #f4f7fe;
+        }
+        td { padding: 18px; border-bottom: 1px solid #f4f7fe; font-size: 0.95rem; }
+        tr:hover { background-color: #fcfcfd; }
+
+        /* الأزرار */
+        .btn { 
+            padding: 10px 22px; 
+            border-radius: 14px; 
+            border: none; 
+            cursor: pointer; 
+            font-weight: 700; 
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); 
+            font-size: 0.9rem;
+        }
+        .btn:active { transform: scale(0.95); }
+
+        .btn-send { background: var(--primary); color: white; box-shadow: 0 4px 14px 0 rgba(67, 24, 255, 0.3); }
+        .btn-send:hover { background: #3311cc; box-shadow: 0 6px 20px rgba(67, 24, 255, 0.4); }
+
+        .btn-sell { background: var(--success); color: white; box-shadow: 0 4px 14px 0 rgba(5, 205, 153, 0.3); }
+        .btn-sell:hover { background: #04b386; box-shadow: 0 6px 20px rgba(5, 205, 153, 0.4); }
+
+        /* شارة الترند المحسنة */
+        .trend-badge { 
+            background: linear-gradient(135deg, #fff8e1 0%, #ffecb3 100%);
+            color: var(--warning); 
+            padding: 8px 16px; 
+            border-radius: 50px; 
+            font-size: 0.85rem; 
+            border: 1px solid rgba(255, 152, 0, 0.2); 
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            box-shadow: 0 4px 10px rgba(255, 152, 0, 0.1);
+            animation: pulse 2s infinite ease-in-out;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); box-shadow: 0 4px 10px rgba(255, 152, 0, 0.1); }
+            50% { transform: scale(1.03); box-shadow: 0 4px 15px rgba(255, 152, 0, 0.2); }
+            100% { transform: scale(1); box-shadow: 0 4px 10px rgba(255, 152, 0, 0.1); }
+        }
+
+        .admin-only { display: none !important; }
+        body.is-admin .admin-only { display: block !important; }
+
+        /* تخصيص مدخل الكمية */
+        input[type="number"] {
+            width: 55px;
+            padding: 8px;
+            border-radius: 10px;
+            border: 2px solid #e0e5f2;
+            text-align: center;
+            font-weight: bold;
+            color: var(--primary);
+        }
+        .btn-quick {
+    background: #fff;
+    border: 1.5px solid var(--primary);
+    color: var(--primary);
+    padding: 8px 15px;
+    border-radius: 12px;
+    cursor: pointer;
+    font-weight: bold;
+    font-size: 0.85rem;
+    transition: 0.3s;
+}
+.btn-quick:hover {
+    background: var(--primary);
+    color: white;
+    transform: translateY(-2px);
+}
+
+
+    </style>
+</head>
+<body>
+
+<div class="wrap">
+    <header>
+        <div>
+            <h2 style="margin:0">SmartFlow Dashboard</h2>
+            <div style="margin-top:5px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                مرحباً، <span id="displayUserName">...</span> 
+                <span id="displayRole" class="user-tag"></span>
+                <span id="trendArea"></span> 
+            </div>
+        </div>
+        <button class="btn" onclick="location.reload()" style="background:#fff; border:1px solid #ddd">تحديث</button>
+    </header>
+<div class="msg-section">
+    <label style="font-weight:bold; display:block; margin-bottom:10px">⚠️ بضائع قاربت على النفاد (اضغط للطلب):</label>
+    
+    <div id="quickRequestArea" style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 15px;">
+        <span style="color:var(--muted); font-size: 0.9rem;">جاري فحص المخزون...</span>
+    </div>
+
+    <textarea id="adminNote" rows="2" placeholder="تفاصيل إضافية..."></textarea>
+    <button class="btn btn-send" onclick="sendMessageToAdmin()">إرسال الطلب للمدير</button>
+</div>
+    <div class="top-cards">
+        <div class="card">
+            <div style="color:var(--muted)">مبيعاتك اليوم</div>
+            <div id="totalSalesCount" style="font-size:1.8rem; font-weight:800">0</div>
+        </div>
+        <div class="card admin-only">
+            <div style="color:var(--muted)">الأرباح (للمدير فقط)</div>
+            <div id="totalProfit" style="font-size:1.8rem; font-weight:800; color:var(--success)">0 SAR</div>
+        </div>
+    </div>
+
+    <div class="msg-section">
+        <input type="text" id="searchInput" onkeyup="filterProducts()" placeholder="🔍 ابحث عن منتج..." style="width:100%; padding:12px; border:1px solid #ddd; border-radius:12px; font-family:inherit;">
+    </div>
+
+    <div class="main-card">
+        <table>
+            <thead>
+                <tr>
+                    <th>المنتج</th>
+                    <th>السعر</th>
+                    <th>المباع</th>
+                    <th>المخزون</th>
+                    <th>العملية</th>
+                </tr>
+            </thead>
+            <tbody id="inventoryTable"></tbody>
+        </table>
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.7.1/firebase-app.js";
+    import { getFirestore, collection, onSnapshot, doc, updateDoc, getDoc, addDoc, serverTimestamp, getDocs } from "https://www.gstatic.com/firebasejs/11.7.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyDpcC19rBalRZthRuXnG1ZrqFp5ESusi0Q",
+        authDomain: "chocola-shop.firebaseapp.com",
+        projectId: "chocola-shop",
+        storageBucket: "chocola-shop.firebasestorage.app",
+        messagingSenderId: "646662470531",
+        appId: "1:646662470531:web:785c7a73df9f4c4ee214b6"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    const userName = localStorage.getItem('userName') || 'موظف';
+    const userRole = localStorage.getItem('userRole') || 'user';
+
+    document.getElementById('displayUserName').textContent = userName;
+    document.getElementById('displayRole').textContent = (userRole === 'admin' ? 'مدير النظام' : 'موظف مبيعات');
+    if(userRole === 'admin') document.body.classList.add('is-admin');
+window.sendMessageToAdmin = async () => {
+        const note = document.getElementById('adminNote');
+        if(!note.value.trim()) return alert("الرجاء اختيار منتج للطلب أو كتابة ملاحظة");
+        
+        try {
+            await addDoc(collection(db, 'notifications'), {
+                sender: userName,
+                message: note.value,
+                time: serverTimestamp(),
+                status: 'unread'
+            });
+            alert("✅ تم إرسال طلبك للمدير بنجاح");
+            note.value = ""; 
+        } catch (e) {
+            console.error(e);
+            alert("❌ خطأ في الاتصال بقاعدة البيانات");
+        }
+    };
+
+    // --- دالة الترند للجميع (موظف + أدمن) ---
+    async function updateTrendingUI() {
+        try {
+            const snap = await getDocs(collection(db, "transaction"));
+            let counts = {};
+            snap.forEach(d => {
+                const name = d.data().product;
+                if(name) counts[name] = (counts[name] || 0) + (d.data().qty || 0);
+            });
+
+            const keys = Object.keys(counts);
+            const area = document.getElementById('trendArea');
+
+            if (keys.length > 0) {
+                const trending = keys.reduce((a, b) => counts[a] > counts[b] ? a : b);
+                area.innerHTML = `<span class="trend-badge">🔥 الأكثر مبيعاً الآن: ${trending}</span>`;
+            }
+        } catch (e) { console.log("تحميل الترند..."); }
+    }
+
+    window.filterProducts = () => {
+        const val = document.getElementById('searchInput').value.toLowerCase();
+        document.querySelectorAll('#inventoryTable tr').forEach(row => {
+            const txt = row.querySelector('.product-name').textContent.toLowerCase();
+            row.style.display = txt.includes(val) ? "" : "none";
+        });
+    };
+window.setQuickNote = (text) => {
+    const noteField = document.getElementById('adminNote');
+    // إذا كان الحقل فارغاً يكتب النص، وإذا كان فيه نص يضيف عليه
+    if(noteField.value === "") {
+        noteField.value = text;
+    } else {
+        noteField.value += " + " + text;
+    }
+};
+function loadData(cat) {
+        onSnapshot(collection(db, cat), (snap) => {
+            const tbody = document.getElementById('inventoryTable');
+            const quickArea = document.getElementById('quickRequestArea'); // منطقة الأزرار
+            
+            tbody.innerHTML = '';
+            quickArea.innerHTML = ''; // تنظيف الأزرار القديمة
+            
+            let totalSold = 0;
+            let lowStockItems = 0;
+
+            snap.forEach(docSnap => {
+                const d = docSnap.data(), id = docSnap.id;
+                const pName = d.name || id;
+                const stock = d.stock || 0;
+                
+                // 1. إذا كان المخزون أقل من 5، ننشئ زر طلب سريع فوراً
+                if (stock < 5) {
+                    const btn = document.createElement('button');
+                    btn.className = 'btn-quick';
+                    btn.style.borderColor = 'var(--danger)'; // تمييزه باللون الأحمر
+                    btn.innerHTML = `طلب ${pName} (باقي ${stock})`;
+                    btn.onclick = () => setQuickNote(`نقص في: ${pName} (المتبقي ${stock} فقط)`);
+                    quickArea.appendChild(btn);
+                    lowStockItems++;
+                }
+
+                // ... (باقي كود رسم الجدول كما هو) ...
+                const isLow = stock < 5;
+                const stockStyle = isLow ? 'color:var(--danger); font-weight:800; animation: blinker 1.5s linear infinite;' : 'color:var(--success); font-weight:bold;';
+                
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="product-name"><strong>${pName}</strong></td>
+                    <td>${d.price} SAR</td>
+                    <td>${d.sold || 0}</td>
+                    <td style="${stockStyle}">${stock}</td>
+                    <td>
+                        <div style="display:flex; gap:5px;">
+                            <input type="number" id="qty-${id}" value="1" min="1" style="width:45px; border:1px solid #ddd; border-radius:5px">
+                            <button class="btn btn-sell" onclick="processSale('${cat}', '${id}')">بيع</button>
+                        </div>
+                    </td>`;
+                tbody.appendChild(tr);
+            });
+
+            // إذا كان كل شيء متوفر، نظهر رسالة طمأنة
+            if (lowStockItems === 0) {
+                quickArea.innerHTML = '<span style="color:var(--success); font-size: 0.9rem;">✅ جميع البضائع متوفرة بشكل جيد</span>';
+            }
+        });
+    }
+    window.processSale = async (cat, id) => {
+        const qtyInput = document.getElementById(`qty-${id}`);
+        const qty = parseInt(qtyInput.value);
+        const ref = doc(db, cat, id);
+        
+        try {
+            const snap = await getDoc(ref);
+            if(snap.exists() && snap.data().stock >= qty) {
+                await updateDoc(ref, { 
+                    stock: snap.data().stock - qty, 
+                    sold: (snap.data().sold || 0) + qty 
+                });
+                await addDoc(collection(db, 'transaction'), {
+                    product: snap.data().name || id, 
+                    seller: userName, 
+                    qty: qty, 
+                    time: serverTimestamp(), 
+                    category: cat
+                });
+                qtyInput.value = 1;
+                updateTrendingUI(); // تحديث الترند فوراً للجميع
+            } else { alert("المخزون لا يكفي!"); }
+        } catch (e) { alert("خطأ في العملية"); }
+    };
+
+    loadData('products');
+    updateTrendingUI();
+</script>
+</body>
+</html>
+
+

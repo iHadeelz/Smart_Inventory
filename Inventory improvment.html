@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartFlow | لوحة تحكم EOQ والذكاء التشغيلي</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.5.28/dist/jspdf.plugin.autotable.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --accent: #4318ff;
+            --success: #27ae60;
+            --warning: #f1c40f;
+            --danger: #e74c3c;
+            --purple: #9b59b6;
+            --light: #f4f7fe;
+            --white: #ffffff;
+        }
+
+        body { font-family: 'Tajawal', sans-serif; background: var(--light); margin: 0; padding: 20px; }
+
+        .header {
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            color: white; padding: 25px; border-radius: 15px; margin-bottom: 25px;
+            display: flex; justify-content: space-between; align-items: center;
+            box-shadow: 0 10px 20px rgba(67, 24, 255, 0.15);
+        }
+
+        .ai-card {
+            background: #fff; border-right: 6px solid var(--accent);
+            padding: 20px; border-radius: 12px; margin-bottom: 25px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+
+        .stats-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 15px; margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: var(--white); padding: 20px; border-radius: 15px;
+            text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            transition: 0.3s;
+        }
+
+        .stat-card h3 { margin: 0; font-size: 0.85rem; color: #7f8c8d; }
+        .stat-card p { margin: 10px 0 0; font-size: 1.4rem; font-weight: bold; color: var(--primary); }
+
+        .charts-container {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 20px; margin-bottom: 30px;
+        }
+
+        .chart-box {
+            background: var(--white); padding: 20px; border-radius: 15px;
+            height: 350px; box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+
+        .inventory-section {
+            background: var(--white); padding: 20px; border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05); overflow-x: auto; margin-bottom: 30px;
+        }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { padding: 12px; text-align: right; border-bottom: 1px solid #f0f0f0; }
+        th { background: #fafafa; color: var(--primary); font-size: 0.9rem; }
+
+        .eoq-badge { background: #ebf4ff; color: #4318ff; padding: 4px 8px; border-radius: 6px; font-weight: bold; font-size: 0.85rem; }
+        .status-badge { padding: 4px 10px; border-radius: 20px; font-size: 0.75rem; color: white; }
+        .discount-alert { color: var(--danger); font-weight: bold; font-size: 0.8rem; }
+
+        .btn-action { padding: 6px 12px; border: none; border-radius: 6px; cursor: pointer; color: white; font-weight: bold; transition: 0.3s; }
+        .btn-add { background: var(--success); }
+        .btn-sell { background: var(--danger); }
+        .btn-action:hover { opacity: 0.8; transform: translateY(-2px); }
+
+        input[type="number"] { width: 60px; padding: 5px; border: 1px solid #ddd; border-radius: 4px; }
+
+        .user-name-cell { display: flex; align-items: center; gap: 10px; font-weight: bold; color: var(--primary); }
+        .user-avatar { width: 30px; height: 30px; background: #e0e7ff; color: #4318ff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; }
+        .status-online { color: #27ae60; font-size: 0.8rem; font-weight: bold; }
+        .status-online {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: #27ae60;
+    font-weight: bold;
+}
+
+/* حركة الوميض */
+.dot {
+    height: 10px;
+    width: 10px;
+    background-color: #27ae60;
+    border-radius: 50%;
+    display: inline-block;
+    animation: blink 1.5s infinite;
+}
+
+@keyframes blink {
+    0% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(1.2); }
+    100% { opacity: 1; transform: scale(1); }
+}
+    </style>
+</head>
+<body>
+<div class="header">
+    <div>
+        <h2 style="margin:0;">SmartFlow | Operational Management</h2>
+        <span>Inventory management using Lean Six Sigma & EOQ methodology</span>
+    </div>
+    <div style="display: flex; gap: 10px;">
+        <button onclick="exportToPDF()" class="btn-action" style="background:var(--success); border: 1px solid white;">📥 استخراج تقرير PDF (محدث)</button>
+        <button onclick="window.location.reload()" class="btn-action" style="background:rgba(255,255,255,0.2)">🔄 تحديث النظام</button>
+    </div>
+</div>
+<div class="ai-card">
+    <h3 style="margin-top:0; color:var(--accent);">    (Decision Support Suggestion :)</h3>
+    <div id="aiAnalysis">Data analysis and waste mitigation Loading.</div>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card"><h3>إجمالي الأصناف</h3><p id="totalItems">0</p></div>
+    <div class="stat-card" style="border-bottom: 4px solid var(--accent);"><h3>متوسط الـ EOQ</h3><p id="avgEOQ">0</p></div>
+    <div class="stat-card" style="border-bottom: 4px solid var(--success);"><h3>إجمالي الأرباح</h3><p id="totalProfit" style="color:var(--success)">0 SAR</p></div>
+    <div class="stat-card" style="border-bottom: 4px solid var(--danger);"><h3>أصناف راكدة</h3><p id="deadStockCount">0</p></div>
+    <div class="stat-card" style="border-bottom: 4px solid var(--warning);"><h3>تنبيهات الطلب</h3><p id="reorderCount">0</p></div>
+    <div class="stat-card" style="border-bottom: 4px solid var(--purple);"><h3>رأس المال المحبوس</h3><p id="lostProfit" style="color:var(--danger)">0 SAR</p></div>
+</div>
+
+<div class="charts-container">
+    <div class="chart-box">
+        <h3>مقارنة EOQ مقابل المخزون الحالي</h3>
+        <canvas id="eoqChart"></canvas>
+    </div>
+    <div class="chart-box">
+        <h3>تحليل هدر المخزون (Waste Analysis)</h3>
+        <canvas id="movementPieChart"></canvas>
+    </div>
+</div>
+<div class="inventory-section" style="border-right: 6px solid var(--danger);">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+        <h3 style="margin: 0; color: var(--danger);">📩 طلبات وملاحظات الموظفين</h3>
+        <span id="noteCount" class="eoq-badge" style="background: #fff5f5; color: var(--danger);">0 رسائل</span>
+    </div>
+    <table>
+        <thead>
+            <tr>
+                <th>الموظف</th>
+                <th>الملاحظة</th>
+                <th>الوقت</th>
+                <th>إجراء</th>
+            </tr>
+        </thead>
+        <tbody id="notificationsBody">
+            <tr><td colspan="4" style="text-align:center;">جاري تحميل الرسائل...</td></tr>
+        </tbody>
+    </table>
+</div>
+<div class="inventory-section">
+    <h3>📦 تفاصيل المنتجات وتحليل القيمة</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>المنتج</th>
+                <th>المخزون</th>
+                <th>المبيعات</th>
+                <th>EOQ المثالي</th>
+                <th>الحالة والتوصية</th>
+                <th>إجراء سريع</th>
+            </tr>
+        </thead>
+        <tbody id="inventoryBody"></tbody>
+    </table>
+</div>
+<div class="inventory-section" style="border-top: 6px solid var(--purple); background: #fdfaff;">
+    <h3 style="color: var(--purple);">📈 تقرير الأداء التشغيلي (Operational Insight)</h3>
+    <div class="stats-grid">
+        <div class="stat-card">
+            <h3>معدل الدوران</h3>
+            <p id="turnoverRate" style="color:var(--purple)">0.0x</p>
+            <small>كلما زاد، زادت الأرباح</small>
+        </div>
+        <div class="stat-card">
+            <h3>كفاءة التزويد</h3>
+            <p id="supplyEfficiency" style="color:var(--success)">100%</p>
+        
+        </div>
+        <div class="stat-card">
+            <h3>التوقعات القادمة</h3>
+            <p id="nextMonthForecast" style="color:var(--accent)">+15%</p>
+            <small>نمو الطلب المتوقع</small>
+        </div>
+    </div>
+</div>
+<div class="inventory-section">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+        <h3 style="margin: 0;">👥 إدارة المستخدمين النشطين</h3>
+        <span id="userCount" class="eoq-badge">0 مستخدمين</span>
+    </div>
+    <table>
+        <thead>
+            <tr>
+                <th>المستخدم</th>
+                <th>البريد الإلكتروني</th>
+                <th>آخر دخول</th>
+                <th>الحالة</th>
+            </tr>
+        </thead>
+        <tbody id="usersBody"></tbody>
+    </table>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.7.1/firebase-app.js";
+    import { getFirestore, collection, getDocs, doc, updateDoc, getDoc, onSnapshot, query, orderBy, deleteDoc } from "https://www.gstatic.com/firebasejs/11.7.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyDpcC19rBalRZthRuXnG1ZrqFp5ESusi0Q",
+        authDomain: "chocola-shop.firebaseapp.com",
+        projectId: "chocola-shop",
+        storageBucket: "chocola-shop.firebasestorage.app",
+        messagingSenderId: "646662470531",
+        appId: "1:646662470531:web:785c7a73df9f4c4ee214b6"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    let eoqChart, movementChart;
+window.exportToPDF = () => {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF('p', 'pt', 'a4');
+
+    // تفعيل إضافة الجداول يدوياً لضمان عدم الفشل
+    const autoTablePlugin = window.jspdf.jsPDF.API.autoTable || window.autoTable;
+    if (autoTablePlugin) {
+        autoTablePlugin.call(doc);
+    } else {
+        alert("المكتبة قيد التحميل، يرجى الانتظار ثانية.");
+        return;
+    }
+
+    // 1. تصميم الترويسة (Header) بناءً على هوية SmartFlow
+    doc.setFillColor(67, 24, 255); 
+    doc.rect(0, 0, 600, 60, 'F'); 
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(18);
+    doc.text("SmartFlow | Inventory & Waste Report", 40, 38);
+    doc.setFontSize(10);
+    doc.text("Operational Excellence & EOQ Optimization", 40, 52);
+
+    // 2. سحب البيانات من جدول "تفاصيل المنتجات"
+    const rows = [];
+    const tableBody = document.getElementById('inventoryBody');
+    
+    if (!tableBody || tableBody.rows.length === 0) {
+        alert("لا توجد بيانات حالية لتصديرها.");
+        return;
+    }
+
+    for (let i = 0; i < tableBody.rows.length; i++) {
+        const cells = tableBody.rows[i].cells;
+        // نأخذ: اسم المنتج، المخزون، السعر، ومقترح الـ EOQ
+        rows.push([
+            cells[0].innerText, 
+            cells[1].innerText, 
+            cells[3].innerText.replace("SAR", ""), 
+            cells[4].innerText.replace("وحدة", "Units") // حل مشكلة الرموز
+        ]);
+    }
+
+    // 3. رسم الجدول بمعايير احترافية
+    doc.autoTable({
+        head: [['Product Name', 'Current Stock', 'Price (SAR)', 'EOQ Suggestion']],
+        body: rows,
+        startY: 80,
+        theme: 'striped',
+        headStyles: { fillColor: [67, 24, 255], halign: 'center' },
+        styles: { font: 'helvetica', halign: 'center' },
+        columnStyles: {
+            0: { halign: 'left' } // أسماء المنتجات لليسار
+        }
+    });
+
+    // 4. إضافة ملخص Lean (Waste Summary) في نهاية التقرير
+    const finalY = doc.lastAutoTable.finalY + 30;
+    doc.setTextColor(44, 62, 80);
+    doc.setFontSize(12);
+    doc.text("Operational Summary:", 40, finalY);
+    doc.setFontSize(10);
+    doc.text(`- Total Items Tracked: ${rows.length}`, 40, finalY + 20);
+    doc.text("- Methodology Applied: Lean Six Sigma & EOQ Calculation", 40, finalY + 35);
+    doc.text(`- Report Generated on: ${new Date().toLocaleString()}`, 40, finalY + 50);
+
+    // 5. حفظ التقرير
+    doc.save(`SmartFlow_Optimization_Report.pdf`);
+};
+    function calculateEOQ(soldQty) {
+        const annualDemand = (soldQty || 1) * 12;
+        const setupCost = 50; 
+        const holdingCost = 5; 
+        return Math.ceil(Math.sqrt((2 * annualDemand * setupCost) / holdingCost));
+    }
+
+    // --- الجزء المضاف: دوال الخصم ---
+    window.applyDiscount = async (category, productId, percentage, currentPrice) => {
+        if (confirm(`تطبيق خصم ${percentage}%؟`)) {
+            const docRef = doc(db, category, productId);
+            const newPrice = Math.round(currentPrice - (currentPrice * (percentage / 100)));
+            await updateDoc(docRef, { 
+                price: newPrice, 
+                oldPrice: currentPrice, 
+                isDiscounted: true 
+            });
+            initSystem();
+        }
+    };
+
+    window.resetPrice = async (category, productId, oldPrice) => {
+        if (confirm("هل تريد إلغاء الخصم والعودة للسعر الأصلي؟")) {
+            const docRef = doc(db, category, productId);
+            await updateDoc(docRef, { 
+                price: oldPrice, 
+                oldPrice: null, 
+                isDiscounted: false 
+            });
+            initSystem();
+        }
+    };
+    // ----------------------------
+
+    async function initSystem() {
+        const products = [];
+        let aiHTML = "";
+        let deadStock = 0, reorderAlerts = 0, totalEOQVal = 0;
+        let fastMoving = 0, slowMoving = 0, totalFrozenCapital = 0, totalProfitVal = 0;
+
+        try {
+            const cols = ['products'];
+            for (const col of cols) {
+                const snap = await getDocs(collection(db, col));
+                snap.forEach(d => products.push({ id: d.id, ...d.data(), category: col }));
+            }
+
+            const tbody = document.getElementById("inventoryBody");
+            tbody.innerHTML = "";
+            const labels = [], eoqData = [], stockData = [];
+
+            products.forEach(item => {
+                const name = item.name || 0;
+                const stock = item.stock || 0;
+                const sold = item.sold || 0;
+                const price = item.price || 50; 
+                const oldPrice = item.oldPrice || price; // السعر الأصلي
+                const profitPerUnit = item.profit || 15;
+                const eoq = calculateEOQ(sold);
+                
+                totalEOQVal += eoq;
+                totalProfitVal += (sold * profitPerUnit);
+                labels.push(item.name);
+                eoqData.push(eoq);
+                stockData.push(stock);
+
+                let statusInfo = "";
+                let frozenCapital = stock * price;
+
+                // منطق تحديد الخصم المقترح وتوليد الأزرار
+                if (stock > 15 && sold < 3) {
+                    deadStock++;
+                    slowMoving++;
+                    totalFrozenCapital += frozenCapital;
+                    const disc = stock >= eoq * 2 ? 20 : 10;
+                    
+                    statusInfo = `<span class="discount-alert">⚠️ راكد (مقترح ${disc}%)</span>
+                        <button class="btn-action" style="background:var(--purple); width:100%; margin-top:5px; font-size:11px;" 
+                            onclick="applyDiscount('${item.name}','${item.id}', ${disc}, ${price})">تفعيل الخصم</button>`;
+                    
+                    aiHTML += `<div style="margin-bottom:8px;">🔴 <b>${item.name}:</b> رأس مال مجمد. توصية بخصم <b>${disc}%</b>.</div>`;
+                } 
+                else if (stock <= (item.min || 5)) {
+                    reorderAlerts++;
+                    fastMoving++;
+                    statusInfo = `<span class="status-badge" style="background:var(--warning)">📉 أعد الطلب (${eoq})</span>`;
+                } else {
+                    fastMoving++;
+                    statusInfo = `<span class="status-badge" style="background:var(--success)">✅ مستقر</span>`;
+                }
+
+                // إضافة زر التراجع إذا كان المنتج مخفضاً
+                if (item.isDiscounted && item.oldPrice) {
+                    statusInfo += `<button class="btn-action" style="background:#718096; width:100%; margin-top:5px; font-size:11px;" 
+                        onclick="resetPrice('${item.category}','${item.id}', ${item.oldPrice})">تراجع عن الخصم</button>`;
+                }
+
+                tbody.innerHTML += `
+                    <tr>
+                        <td><strong>${item.name}</strong></td>
+                        <td>${stock}</td>
+                        <td style="text-decoration: ${item.isDiscounted ? 'line-through' : 'none'}; color: ${item.isDiscounted ? '#e74c3c' : 'inherit'}">${oldPrice}</td>
+                        <td style="font-weight:bold; color:var(--success)">${price} SAR</td>
+                        <td><span class="eoq-badge">${eoq} وحدة</span></td>
+                        <td>${statusInfo}</td>
+                        <td>
+                            <input type="number" id="input-${item.id}" placeholder="0" style="width:40px">
+                            <button class="btn-action btn-add" onclick="updateProduct('${item.category}','${item.id}','add')">+</button>
+                            <button class="btn-action btn-sell" onclick="updateProduct('${item.category}','${item.id}','sell')">-</button>
+                        </td>
+                    </tr>`;
+            });
+
+            document.getElementById('totalItems').textContent = products.length;
+            document.getElementById('deadStockCount').textContent = deadStock;
+            document.getElementById('reorderCount').textContent = reorderAlerts;
+            document.getElementById('lostProfit').textContent = totalFrozenCapital.toLocaleString() + " SAR";
+            document.getElementById('totalProfit').textContent = totalProfitVal.toLocaleString() + " SAR";
+            document.getElementById('avgEOQ').textContent = products.length ? Math.ceil(totalEOQVal / products.length) : 0;
+            document.getElementById('aiAnalysis').innerHTML = aiHTML || "<p>✅ جميع مستويات المخزون والتدفق المالي مثالية.</p>";
+
+            updateCharts(labels, eoqData, stockData, fastMoving, slowMoving);
+            loadUsers();
+
+        } catch (e) { console.error("Error in system init: ", e); }
+
+        // حساب معدل الدوران (كمية المبيعات / متوسط المخزون)
+const totalSold = products.reduce((a, b) => a + (b.sold || 0), 0);
+const totalStock = products.reduce((a, b) => a + (b.stock || 0), 0);
+const turnover = totalStock > 0 ? (totalSold / (totalStock / products.length)).toFixed(1) : 0;
+
+document.getElementById('turnoverRate').textContent = turnover + "x";
+
+// حساب الكفاءة (مثال: إذا كان هناك أصناف راكدة تقل الكفاءة)
+const efficiency = products.length > 0 ? 
+    Math.round(((products.length - deadStock) / products.length) * 100) : 100;
+
+document.getElementById('supplyEfficiency').textContent = efficiency + "%";
+    }
+
+    function updateCharts(labels, eoqVals, stockVals, fast, slow) {
+        const ctx1 = document.getElementById('eoqChart').getContext('2d');
+        const ctx2 = document.getElementById('movementPieChart').getContext('2d');
+        if (eoqChart) eoqChart.destroy();
+        if (movementChart) movementChart.destroy();
+
+        eoqChart = new Chart(ctx1, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [
+                    { label: 'EOQ المقترح', data: eoqVals, backgroundColor: '#4318ff' },
+                    { label: 'المخزون الحالي', data: stockVals, backgroundColor: '#d1d5db' }
+                ]
+            },
+            options: { maintainAspectRatio: false, borderRadius: 5 }
+        });
+
+        movementChart = new Chart(ctx2, {
+            type: 'doughnut',
+            data: {
+                labels: ['منتجات نشطة', 'هدر (راكد)'],
+                datasets: [{ data: [fast, slow], backgroundColor: ['#27ae60', '#e74c3c'] }]
+            },
+            options: { maintainAspectRatio: false, cutout: '70%' }
+        });
+    }
+
+    function watchNotifications() {
+        const q = query(collection(db, "notifications"), orderBy("time", "desc"));
+        onSnapshot(q, (snap) => {
+            const tbody = document.getElementById("notificationsBody");
+            if(document.getElementById("noteCount")) document.getElementById("noteCount").textContent = `${snap.size} رسائل واردة`;
+            tbody.innerHTML = "";
+            if (snap.empty) {
+                tbody.innerHTML = "<tr><td colspan='4' style='text-align:center;'>لا توجد رسائل</td></tr>";
+                return;
+            }
+            snap.forEach(d => {
+                const msg = d.data();
+                tbody.innerHTML += `
+                    <tr>
+                        <td><strong>${msg.sender || 'غير معروف'}</strong></td>
+                        <td>${msg.message}</td>
+                        <td>${msg.time ? msg.time.toDate().toLocaleString('ar-SA') : "الآن"}</td>
+                        <td><button class="btn-delete" onclick="deleteMessage('${d.id}')">حذف</button></td>
+                    </tr>`;
+            });
+        });
+    }
+
+    window.deleteMessage = async (id) => {
+        if(confirm("هل تريد حذف هذه الملاحظة؟")) await deleteDoc(doc(db, "notifications", id));
+    };
+async function loadUsers() {
+    const usersBody = document.getElementById("usersBody");
+    const userCountLabel = document.getElementById("userCount");
+    if(!usersBody) return;
+    try {
+        const snap = await getDocs(collection(db, "sign_in"));
+        usersBody.innerHTML = "";
+        let count = 0;
+        const now = new Date(); // الوقت الحالي للمقارنة
+
+        snap.forEach(d => {
+            const user = d.data();
+            count++;
+            const firstLetter = (user.name || d.id).charAt(0).toUpperCase();
+            
+            // حساب هل المستخدم نشط (أقل من 5 دقائق)
+            const lastLogin = user.lastLogin ? user.lastLogin.toDate() : null;
+            const isOnline = lastLogin && (now - lastLogin < 300000); // 300,000ms = 5 mins
+
+            const statusHTML = isOnline 
+                ? `<span class="status-online"><span class="dot"></span> متصل الآن</span>` 
+                : `<span class="status-offline">● غير متصل</span>`;
+
+            usersBody.innerHTML += `
+                <tr>
+                    <td><div class="user-name-cell"><div class="user-avatar">${firstLetter}</div>${user.name || d.id}</div></td>
+                    <td>${user.email || '—'}</td>
+                    <td>${lastLogin ? lastLogin.toLocaleString('ar-SA') : "—"}</td>
+                    <td>${statusHTML}</td>
+                </tr>`;
+        });
+        if(userCountLabel) userCountLabel.textContent = `${count} مستخدمين`;
+    } catch (e) { console.error(e); }
+}
+
+    window.updateProduct = async (category, productId, action) => {
+        const input = document.getElementById(`input-${productId}`);
+        const value = parseInt(input.value);
+        if (!value || value <= 0) return;
+        const docRef = doc(db, category, productId);
+        const snap = await getDoc(docRef);
+        if (snap.exists()) {
+            let { stock, sold } = snap.data();
+            if (action === 'add') stock += value;
+            else { 
+                if(value > stock) return alert("المخزون لا يكفي!");
+                stock -= value; sold = (sold || 0) + value; 
+            }
+            await updateDoc(docRef, { stock, sold });
+            initSystem();
+            input.value = "";
+        }
+        async function initSystem() {
+    // هنا "البث المباشر" - أي تغيير عند أبو أحمد يوصلك فوراً هنا
+    onSnapshot(collection(db, 'products'), (snap) => {
+        const products = [];
+        let aiHTML = "";
+        let deadStock = 0, reorderAlerts = 0, totalEOQVal = 0;
+        let fastMoving = 0, slowMoving = 0, totalFrozenCapital = 0, totalProfitVal = 0;
+
+        const tbody = document.getElementById("inventoryBody");
+        tbody.innerHTML = "";
+        const labels = [], eoqData = [], stockData = [];
+
+        // معالجة البيانات اللي جت من البث المباشر
+        snap.forEach(d => {
+            const item = d.data();
+            const itemId = d.id;
+            const itemName = item.name || itemId; // عرض الاسم
+            const stock = item.stock || 0;
+            const sold = item.sold || 0;
+            const price = item.price || 50; 
+            const oldPrice = item.oldPrice || price;
+            const profitPerUnit = item.profit || 15;
+            const eoq = calculateEOQ(sold);
+            
+            products.push({ id: itemId, ...item }); // نحتاجها للحسابات تحت
+            
+            totalEOQVal += eoq;
+            totalProfitVal += (sold * profitPerUnit);
+            labels.push(itemName); 
+            eoqData.push(eoq);
+            stockData.push(stock);
+
+            let statusInfo = "";
+            let frozenCapital = stock * price;
+
+            // منطق الذكاء التشغيلي
+            if (stock > 15 && sold < 3) {
+                deadStock++; slowMoving++;
+                totalFrozenCapital += frozenCapital;
+                const disc = stock >= eoq * 2 ? 20 : 10;
+                statusInfo = `<span class="discount-alert">⚠️ راكد (${disc}%)</span>
+                    <button class="btn-action" style="background:var(--purple); width:100%; margin-top:5px; font-size:11px;" 
+                    onclick="applyDiscount('products','${itemId}', ${disc}, ${price})">تفعيل الخصم</button>`;
+                aiHTML += `<div style="margin-bottom:8px;">🔴 <b>${itemName}:</b> رأس مال مجمد.</div>`;
+            } else if (stock <= (item.min || 5)) {
+                reorderAlerts++; fastMoving++;
+                statusInfo = `<span class="status-badge" style="background:var(--warning)">📉 أعد الطلب (${eoq})</span>`;
+            } else {
+                fastMoving++;
+                statusInfo = `<span class="status-badge" style="background:var(--success)">✅ مستقر</span>`;
+            }
+
+            // بناء الجدول بالأسماء
+            tbody.innerHTML += `
+                <tr>
+                    <td><strong>${itemName}</strong></td>
+                    <td>${stock}</td>
+                    <td style="text-decoration: ${item.isDiscounted ? 'line-through' : 'none'}; color: ${item.isDiscounted ? '#e74c3c' : 'inherit'}">${oldPrice}</td>
+                    <td style="font-weight:bold; color:var(--success)">${price} SAR</td>
+                    <td><span class="eoq-badge">${eoq} وحدة</span></td>
+                    <td>${statusInfo}</td>
+                    <td>
+                        <input type="number" id="input-${itemId}" placeholder="0" style="width:40px">
+                        <button class="btn-action btn-add" onclick="updateProduct('products','${itemId}','add')">+</button>
+                        <button class="btn-action btn-sell" onclick="updateProduct('products','${itemId}','sell')">-</button>
+                    </td>
+                </tr>`;
+        });
+
+        // تحديث أرقام التقرير التشغيلي (KPIs)
+        document.getElementById('totalItems').textContent = snap.size;
+        document.getElementById('deadStockCount').textContent = deadStock;
+        document.getElementById('reorderCount').textContent = reorderAlerts;
+        document.getElementById('lostProfit').textContent = totalFrozenCapital.toLocaleString() + " SAR";
+        document.getElementById('totalProfit').textContent = totalProfitVal.toLocaleString() + " SAR";
+        document.getElementById('aiAnalysis').innerHTML = aiHTML || "<p>✅ جميع مستويات المخزون مثالية.</p>";
+
+        // حساب معدل الدوران والكفاءة لحظياً
+        const totalS = products.reduce((a, b) => a + (b.sold || 0), 0);
+        const totalSt = products.reduce((a, b) => a + (b.stock || 0), 0);
+        const turnover = totalSt > 0 ? (totalS / (totalSt / products.length)).toFixed(1) : 0;
+        document.getElementById('turnoverRate').textContent = turnover + "x";
+        
+        const efficiency = products.length > 0 ? Math.round(((products.length - deadStock) / products.length) * 100) : 100;
+        document.getElementById('supplyEfficiency').textContent = efficiency + "%";
+
+        // تحديث الرسوم البيانية بالأسماء والبيانات الجديدة
+        updateCharts(labels, eoqData, stockData, fastMoving, slowMoving);
+    });
+}
+    };
+
+
+    initSystem();
+    watchNotifications();
+</script>
+</body>
+</html>
